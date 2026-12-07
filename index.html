@@ -18,7 +18,7 @@
 <script>
 // [MOBILE VIEW] 모바일 감지 시 데스크톱 뷰(1400px)를 축소해서 표시 - UI 손대지 않고 안전
 (function(){
-  window.__APP_VERSION = 200;
+  window.__APP_VERSION = 202;
   var isMobile = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent) || window.innerWidth < 768;
   window.__isMobile = isMobile;
   // [FIX] 읽기 전용은 실제 모바일 기기(UA)만. 데스크톱 창을 좁게 띄웠다고 편집이 막히면 안 됨
@@ -1502,7 +1502,7 @@ tr.inv-hired-row { border-left: 4px solid #43a047; }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body><nav class="nav">
-  <div class="logo"><span class="logo-dot"></span>HR Hub <span id="app-version" onclick="try{var t=window.__bootT||{};alert('로딩 시간 (페이지 연 순간부터)\n라이브러리 준비: '+((t.sdk||0)/1000).toFixed(1)+'초\n로그인 확인: '+((t.authOk||0)/1000).toFixed(1)+'초\n데이터 받기: '+((t.reads||0)/1000).toFixed(1)+'초 ('+(t.tries||0)+'회 시도)\n화면 표시: '+((t.fresh||0)/1000).toFixed(1)+'초')}catch(_){}" title="현재 배포 버전 — 새로고침 후 이 숫자가 올라가면 최신 반영됨 · 누르면 로딩 시간 표시" style="cursor:pointer;font-size:10px;color:#9aa0b3;font-weight:600;margin-left:6px;background:#f0f2f5;padding:2px 7px;border-radius:8px;letter-spacing:.3px;vertical-align:middle">v200</span><script>window.__HR_CLEAN_BUILD=true;window.__APP_VERSION=200;</script></div>
+  <div class="logo"><span class="logo-dot"></span>HR Hub <span id="app-version" onclick="try{var t=window.__bootT||{};alert('로딩 시간 (페이지 연 순간부터)\n라이브러리 준비: '+((t.sdk||0)/1000).toFixed(1)+'초\n로그인 확인: '+((t.authOk||0)/1000).toFixed(1)+'초\n데이터 받기: '+((t.reads||0)/1000).toFixed(1)+'초 ('+(t.tries||0)+'회 시도)\n화면 표시: '+((t.fresh||0)/1000).toFixed(1)+'초')}catch(_){}" title="현재 배포 버전 — 새로고침 후 이 숫자가 올라가면 최신 반영됨 · 누르면 로딩 시간 표시" style="cursor:pointer;font-size:10px;color:#9aa0b3;font-weight:600;margin-left:6px;background:#f0f2f5;padding:2px 7px;border-radius:8px;letter-spacing:.3px;vertical-align:middle">v202</span><script>window.__HR_CLEAN_BUILD=true;window.__APP_VERSION=202;</script></div>
   <div class="nsep"></div>
   <div class="tabs">
     <button class="tab on" data-tab="hr" onclick="switchMain('hr')">👤 직원 관리</button>
@@ -8660,7 +8660,7 @@ function lvResetDraft(){
 }
 function __lvApplyDraftCore(opts){
   opts = opts || {};
-  if(!opts.skipConfirm && !confirm('현재 테스트 배치 상태를 정직원에게 적용하시겠습니까?\n\n• 정직원 소속 매장과 테스트 직책, 테스트에서 지정한 상태(지원근무·이동예정 등)가 실제로 변경됩니다.\n• 파트타이머(PT)는 적용 대상에서 제외됩니다.\n• 새 매장에서 재직중 5일이 지나면 이전 매장이 자동으로 근무이력에 기록됩니다.\n• 이동예정은 실제 이동일부터 5일을 셉니다.\n• 현재 배치 매장은 상세 화면에 "진행중"으로 자동 표시됩니다.')) return;
+  if(!opts.skipConfirm && !confirm('현재 테스트 배치 상태를 정직원에게 적용하시겠습니까?\n\n• 정직원 소속 매장과 테스트 직책, 테스트에서 지정한 상태(지원근무·이동예정 등)가 실제로 변경됩니다.\n• 파트타이머(PT)는 적용 대상에서 제외됩니다.\n• 새 매장에서 재직중 3일이 지나면 이전 매장이 자동으로 근무이력에 기록됩니다.\n• 이동예정은 실제 이동일부터 3일을 셉니다.\n• 현재 배치 매장은 상세 화면에 "진행중"으로 자동 표시됩니다.')) return;
   let _ptSnapshot = null;
   try { _ptSnapshot = localStorage.getItem('hrPT_v1'); } catch(_){}
   const draft = lvEnsureDraftData();
@@ -8727,6 +8727,8 @@ function __lvApplyDraftCore(opts){
       // 이전 매장 진입 시각 - 시스템이 기록한 시각. 없으면 초기 세팅 (이력 저장 안 됨)
       const _prevStartAt = (window.__fbEdits[emp.id] && window.__fbEdits[emp.id]._currentStoreStartAt) || __histFallbackStart(emp.id);
       window.__fbEdits[emp.id]._pendingHistory = { leftStore:prevStore, newStore:newStore, leftAt:nowIso, prevStartAt:_prevStartAt };
+      // [FIX] 대기 중인 이력을 서버에도 저장 (예전엔 이 화면에만 있다가 새로고침하면 사라져 이력이 안 남았음)
+      try { if(window.fbSetEdit) window.fbSetEdit(emp.id, '_pendingHistory', window.__fbEdits[emp.id]._pendingHistory); } catch(_){}
       // 새 매장 진입 시각 기록
       window.__fbEdits[emp.id]._currentStoreStartAt = nowIso;
       try { if(window.fbSetEdit) window.fbSetEdit(emp.id, '_currentStoreStartAt', nowIso); } catch(_){}
@@ -8754,7 +8756,7 @@ function __lvApplyDraftCore(opts){
   lvMode='actual';
   lvSetMode('actual');
   showSaved();
-  const tail = pendingCreated > 0 ? ` · ${pendingCreated}명 이전 매장 이력 대기(5일)` : '';
+  const tail = pendingCreated > 0 ? ` · ${pendingCreated}명 이전 매장 이력 대기(3일)` : '';
   // [SYNC BASE] 적용 후에는 테스트 = 배치현황 → '테스트에서 옮김' 표시(_t) 초기화
   try {
     const _d = lvEnsureDraftData(); let _c = false;
@@ -8830,7 +8832,7 @@ function __histFallbackStart(empId){
             if(!prev || prev === emp.current_store || prev === '육아휴직' || /^PU\s/.test(prev)) return;
             if(getEmpStatus(emp) === 'transfer') return; // 아직 이동 전
             const ph = ed._pendingHistory;
-            if(ph && ph.leftStore === prev) return;      // 5일 대기 중 → 곧 자동 기록
+            if(ph && ph.leftStore === prev) return;      // 3일 대기 중 → 곧 자동 기록
             const list = (gHist(emp) || []).slice();
             if(list.some(x => x && (x.store === prev))) return;
             const endAt = ed._currentStoreStartAt || new Date().toISOString();
@@ -8905,7 +8907,7 @@ window.trackStoreChange = function(empId, prevStore, newStore){
 
 window.lvPromotePendingHistory = function(){
   if(!window.__fbEdits) return 0;
-  const HOLD_DAYS = 5;
+  const HOLD_DAYS = 3;
   const HOLD_MS = HOLD_DAYS * 24 * 60 * 60 * 1000;
   const now = Date.now();
   let promoted = 0;
@@ -8921,7 +8923,7 @@ window.lvPromotePendingHistory = function(){
     }
     const emp = (typeof EMPS !== 'undefined') ? EMPS.find(e=>e.id===empId) : null;
     if(!emp) return;
-    // [TRANSFER] 아직 이동예정(실제 이동 전)이면 대기 — 이동일이 되어 재직중으로 바뀐 날부터 5일을 셈
+    // [TRANSFER] 아직 이동예정(실제 이동 전)이면 대기 — 이동일이 되어 재직중으로 바뀐 날부터 3일을 셈
     try { if(getEmpStatus(emp) === 'transfer') return; } catch(_){}
     const currentStore = emp.current_store || '';
     // 케이스 1: 원래 매장으로 돌아옴 → 취소
@@ -8950,7 +8952,7 @@ window.lvPromotePendingHistory = function(){
       } catch(_){}
       return;
     }
-    // 케이스 3: 새 매장에 재직중 5일 이상 머무름 → 이전 매장 이력 저장
+    // 케이스 3: 새 매장에 재직중 3일 이상 머무름 → 이전 매장 이력 저장
     const leftMs = new Date(ph.leftAt).getTime();
     if(isNaN(leftMs)) {
       delete ed._pendingHistory;
@@ -13779,6 +13781,48 @@ window.__renderChangeLog = function(){
 window.__clSetMode = k => { window.__clView.mode = k; window.__renderChangeLog(); };
 window.__clSetWho = k => { window.__clView.who = k; window.__renderChangeLog(); };
 
+
+// [HISTORY BACKFILL FROM LOG] 전체 적용으로 옮겼는데 이력이 안 남은 직원 → 변경 내역(매장 A → B)으로 이전 매장 이력 채우기 (최근 45일, 기기당 1회)
+(function(){
+  let n = 0;
+  const t = setInterval(async () => {
+    n++;
+    if(!(window.__freshServerLoaded && window.__fbUser && typeof EMPS!=='undefined' && EMPS.length)){ if(n > 240) clearInterval(t); return; }
+    clearInterval(t);
+    if(window.__MOBILE_READ_ONLY || window.__isStandalone) return;
+    try { if(localStorage.getItem('__histLogBackfill_v1')) return; } catch(_){}
+    await new Promise(r => setTimeout(r, 9000));
+    try {
+      const stores = (typeof loadStoreList === 'function') ? loadStoreList() : [];
+      const byName = {}; stores.forEach(st => { const nm = window.lvStoreName ? window.lvStoreName(st.id) : st.id; (byName[nm] = byName[nm] || []).push(st.id); });
+      const since = Date.now() - 45*24*3600*1000;
+      const days = []; for(let d = new Date(since); d <= new Date(); d.setDate(d.getDate()+1)) days.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'));
+      const logs = [];
+      for(let i = 0; i < days.length; i += 10){
+        const chunk = days.slice(i, i+10);
+        const snap = await getDocsFromServer(query(collection(_db, 'changeLog'), where('day', 'in', chunk)));
+        snap.forEach(dd => { const x = dd.data() || {}; if(x.mode === 'actual' && x.empId && /매장 .+ → /.test(x.text||'')) logs.push(x); });
+      }
+      logs.sort((a,b) => (a.atMs||0) - (b.atMs||0));
+      const fmt = ms => { const d = new Date(ms); return d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0'); };
+      let added = 0; const touched = {};
+      logs.forEach(x => {
+        const m = String(x.text).match(/매장 (.+?) → (.+?)(?: · |$)/); if(!m) return;
+        const fromIds = byName[m[1]] || []; if(fromIds.length !== 1) return;   // 이름이 겹치는 매장은 건너뜀(추측하지 않음)
+        const from = fromIds[0];
+        const emp = EMPS.find(e => e.id === x.empId); if(!emp || emp.current_store === from) return;
+        const list = touched[emp.id] || (typeof gHist === 'function' ? (gHist(emp)||[]).slice() : []);
+        if(list.some(h => h && h.store === from)) return;
+        const endAt = new Date(x.atMs || Date.now()).toISOString();
+        list.push({ store: from, period: '~ ' + fmt(x.atMs || Date.now()), role: emp.position || '', startAt: '', endAt, recordedAt: new Date().toISOString(), auto: 'log-backfill' });
+        touched[emp.id] = list; added++;
+      });
+      Object.keys(touched).forEach(id => { try { setH(id, touched[id]); } catch(_){} });
+      try { localStorage.setItem('__histLogBackfill_v1', String(Date.now())); } catch(_){}
+      if(added && typeof lvToast === 'function') lvToast('📋 전체 적용으로 옮긴 직원의 이전 매장 이력 '+added+'건을 채웠어요');
+    } catch(e){ console.warn('[HISTORY LOG BACKFILL]', e); }
+  }, 500);
+})();
 // [DRAFT OUTBOX REPLAY] 운영팀 테스트 미전송 변경 복구
 (function(){
   let n = 0;
