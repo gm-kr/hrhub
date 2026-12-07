@@ -18,7 +18,7 @@
 <script>
 // [MOBILE VIEW] 모바일 감지 시 데스크톱 뷰(1400px)를 축소해서 표시 - UI 손대지 않고 안전
 (function(){
-  window.__APP_VERSION = 193;
+  window.__APP_VERSION = 197;
   var isMobile = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent) || window.innerWidth < 768;
   window.__isMobile = isMobile;
   // [FIX] 읽기 전용은 실제 모바일 기기(UA)만. 데스크톱 창을 좁게 띄웠다고 편집이 막히면 안 됨
@@ -1502,7 +1502,7 @@ tr.inv-hired-row { border-left: 4px solid #43a047; }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body><nav class="nav">
-  <div class="logo"><span class="logo-dot"></span>HR Hub <span id="app-version" onclick="try{var t=window.__bootT||{};alert('로딩 시간 (페이지 연 순간부터)\n라이브러리 준비: '+((t.sdk||0)/1000).toFixed(1)+'초\n로그인 확인: '+((t.authOk||0)/1000).toFixed(1)+'초\n데이터 받기: '+((t.reads||0)/1000).toFixed(1)+'초 ('+(t.tries||0)+'회 시도)\n화면 표시: '+((t.fresh||0)/1000).toFixed(1)+'초')}catch(_){}" title="현재 배포 버전 — 새로고침 후 이 숫자가 올라가면 최신 반영됨 · 누르면 로딩 시간 표시" style="cursor:pointer;font-size:10px;color:#9aa0b3;font-weight:600;margin-left:6px;background:#f0f2f5;padding:2px 7px;border-radius:8px;letter-spacing:.3px;vertical-align:middle">v193</span><script>window.__HR_CLEAN_BUILD=true;window.__APP_VERSION=193;</script></div>
+  <div class="logo"><span class="logo-dot"></span>HR Hub <span id="app-version" onclick="try{var t=window.__bootT||{};alert('로딩 시간 (페이지 연 순간부터)\n라이브러리 준비: '+((t.sdk||0)/1000).toFixed(1)+'초\n로그인 확인: '+((t.authOk||0)/1000).toFixed(1)+'초\n데이터 받기: '+((t.reads||0)/1000).toFixed(1)+'초 ('+(t.tries||0)+'회 시도)\n화면 표시: '+((t.fresh||0)/1000).toFixed(1)+'초')}catch(_){}" title="현재 배포 버전 — 새로고침 후 이 숫자가 올라가면 최신 반영됨 · 누르면 로딩 시간 표시" style="cursor:pointer;font-size:10px;color:#9aa0b3;font-weight:600;margin-left:6px;background:#f0f2f5;padding:2px 7px;border-radius:8px;letter-spacing:.3px;vertical-align:middle">v197</span><script>window.__HR_CLEAN_BUILD=true;window.__APP_VERSION=197;</script></div>
   <div class="nsep"></div>
   <div class="tabs">
     <button class="tab on" data-tab="hr" onclick="switchMain('hr')">👤 직원 관리</button>
@@ -6722,6 +6722,7 @@ const STATUS_CFG={
 };
 function getEmpStatus(emp){
   if(emp && isDeletedEmpId(emp.id)) return 'deleted';
+  try { const _rs = window.__fbEdits && window.__fbEdits[emp.id] && window.__fbEdits[emp.id].status; if(_rs === 'deleted') return 'deleted'; } catch(_){}
   // [TEST ONLY] 운영팀 테스트 화면에서는 테스트에서 지정한 상태를 우선 표시
   if(lvMode === 'draft' && emp && emp.id){
     try { const _r = lvEnsureDraftData()[emp.id]; if(_r && _r.status) return _r.status; } catch(_){}
@@ -7085,7 +7086,7 @@ function lvWriteLayout(key,data){
   __lvMapCacheInvalidate();
   if(key === LV_MGR_DRAFT_KEY) return lvWriteMgrDraftData(data);
   // [TEST STAMP] 테스트 배치에서 직접 바뀐 직원은 바뀐 시각(_t) 기록 → 전체 적용 때 '배치현황에서 따로 바뀐 직원'과 구분
-  if(key === LV_DRAFT_KEY && data && typeof data === 'object'){
+  if(key === LV_DRAFT_KEY && data && typeof data === 'object' && !window.__lvNoStamp){
     try {
       const prev = lvReadLayout(LV_DRAFT_KEY) || {};
       const now = Date.now();
@@ -8647,7 +8648,7 @@ function bindLvModeButtons(){
 function lvResetDraft(){
   if(!confirm('테스트 배치 상태를 현재 실제 배치 기준으로 다시 불러올까요?\n(모든 사용자에게 공유됩니다)')) return;
   const resetData = lvDraftSnapshotFromActual();
-  lvWriteLayout(LV_DRAFT_KEY,resetData);
+  window.__lvNoStamp = true; try { lvWriteLayout(LV_DRAFT_KEY,resetData); } finally { window.__lvNoStamp = false; }
   lvWriteLayout(LV_MGR_DRAFT_KEY,JSON.parse(JSON.stringify(resetData)));
   lvClearMgrTextDraft();
   __mgrSandboxDirty = false;
@@ -8674,6 +8675,7 @@ function __lvApplyDraftCore(opts){
   EMPS.forEach(emp=>{
     const row = draft[emp.id];
     if(!row) return;
+    if(typeof __lvIsGoneEmp === 'function' && __lvIsGoneEmp(emp)) return;   // 퇴사(삭제)된 직원은 적용하지 않음
     const prevStore = emp.current_store || '';
     const newStore  = row.current_store || '';
     const newPosition = row.position !== undefined ? row.position : emp.position;
@@ -8731,6 +8733,12 @@ function __lvApplyDraftCore(opts){
   lvSetMode('actual');
   showSaved();
   const tail = pendingCreated > 0 ? ` · ${pendingCreated}명 이전 매장 이력 대기(5일)` : '';
+  // [SYNC BASE] 적용 후에는 테스트 = 배치현황 → '테스트에서 옮김' 표시(_t) 초기화
+  try {
+    const _d = lvEnsureDraftData(); let _c = false;
+    Object.keys(_d).forEach(id => { if(_d[id] && _d[id]._t !== undefined){ delete _d[id]._t; _c = true; } });
+    if(_c){ window.__lvNoStamp = true; try { lvWriteLayout(LV_DRAFT_KEY, _d); } finally { window.__lvNoStamp = false; } window.__layoutDraftDirty = true; try { window.fbSetShared && window.fbSetShared(); } catch(_){} }
+  } catch(_){}
   lvToast(`💾 정직원 ${applied}명 배치 적용${tail} (PT 제외)`);
   // 즉시 한번 promote 체크 (이미 14일 지난 게 있을 가능성)
   if(typeof window.lvPromotePendingHistory==='function') window.lvPromotePendingHistory();
@@ -11704,21 +11712,32 @@ window.lvRender=lvRender;
 window.lvRenderSB=lvRenderSB;
 window.lvSetMode=lvSetMode;
 // ═════════ [APPLY CONFLICT] 전체 적용 전: 테스트 만든 뒤 배치현황에서 따로 바뀐 직원 고르기 ═════════
+// 실제(배치현황 기준)로 퇴사·삭제된 직원인지 — 운영팀 테스트 상태와 무관하게 실제 상태로 판단
+function __lvIsGoneEmp(emp){
+  try {
+    if(isDeletedEmpId(emp.id)) return true;
+    const st = (window.__fbEdits && window.__fbEdits[emp.id] && window.__fbEdits[emp.id].status) || emp.status || '';
+    return st === 'deleted';
+  } catch(_){ return false; }
+}
 function __lvApplyConflicts(){
   const draft = lvEnsureDraftData();
   const out = [];
   EMPS.forEach(emp => {
     if(!emp || !emp.id) return;
-    try { if(isDeletedEmpId(emp.id)) return; } catch(_){}
+    if(__lvIsGoneEmp(emp)) return;   // 퇴사(삭제)된 직원은 비교 대상 아님
     const row = draft[emp.id]; if(!row) return;
     const sD = row.current_store || '', sA = emp.current_store || '';
     const pD = (row.position !== undefined ? row.position : emp.position) || '', pA = emp.position || '';
     if(sD === sA && pD === pA) return;
     const srv = (window.__srvEdits && window.__srvEdits[emp.id]) || {};
-    const aMs = (srv._updatedAt && srv._updatedAt.toMillis) ? srv._updatedAt.toMillis() : 0;
-    const t = Number(row._t || 0);
-    // 테스트에서 직접 옮긴 뒤(배치현황은 그 뒤에 안 바뀜) → 그대로 적용, 나머지는 충돌로 보고 선택
-    if(t && aMs && aMs <= t) return;
+    // 배치현황에서 '매장·직책'이 마지막으로 바뀐 시각 (메모·평가 등 다른 수정은 무시). 기록이 없으면 테스트 이후 변경 없음으로 봄
+    const aMs = (srv._placeAt && srv._placeAt.toMillis) ? srv._placeAt.toMillis() : 0;
+    // 규칙: 테스트에서 옮긴 직원(_t) → 그 뒤 배치현황 매장·직책이 안 바뀌었으면 그대로 적용, 바뀌었으면 선택
+    //       테스트에서 옮긴 적 없는데 배치현황과 다른 직원 → 어느 쪽이 맞는지 항상 선택
+    //       (입사자는 테스트에 자동으로 같은 자리로 들어가고, 퇴사자는 양쪽에서 빠지므로 물어볼 일 없음)
+    const t = (row._t === 'legacy') ? 0 : Number(row._t || 0);
+    if(t && aMs <= t) return;
     out.push({ id: emp.id, name: emp.name || '', test: { store: sD, pos: pD }, actual: { store: sA, pos: pA }, touched: !!t });
   });
   return out;
@@ -13450,7 +13469,8 @@ async function __obSend(empId){
     setTimeout(() => __obSend(empId), 1500);
   }, 8000);
   try {
-    await setDoc(doc(_db, COL_EDITS, empId), { ...fields, _updatedAt: serverTimestamp(), _updatedBy: window.__fbUser.email }, { merge: true });
+    const __placeTouch = (fields.current_store !== undefined || fields.position !== undefined) ? { _placeAt: serverTimestamp() } : {};  // 매장·직책이 바뀐 시각 (전체 적용 충돌 판단용)
+    await setDoc(doc(_db, COL_EDITS, empId), { ...fields, ...__placeTouch, _updatedAt: serverTimestamp(), _updatedBy: window.__fbUser.email }, { merge: true });
     done = true; clearTimeout(watchdog);
     __obAck(empId, fields);
     try { const _en = window.__clFromEdit && window.__clFromEdit(empId, fields, __oldVals); if(_en) window.__clWrite([_en]); } catch(_){}
@@ -13559,6 +13579,7 @@ function __clFromDraft(oldStr, newStr){
   try { N = JSON.parse(newStr||'{}') || {}; } catch(_){}
   const out = [];
   Object.keys(N).forEach(id => {
+    if(id.indexOf('__') === 0) return;
     const o = O[id] || {}, n = N[id] || {};
     if(!O[id]) return; // 처음 채워지는 기본값은 기록 안 함
     const parts = [];
